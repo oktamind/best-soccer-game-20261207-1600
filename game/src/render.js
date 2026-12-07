@@ -273,8 +273,7 @@ export function createRenderer(canvas) {
     text('—', cx, y + panelH / 2, 24, PALETTE.muted, 'center', 800);
     text(scoreAway(state.score.away), cx + 58, y + panelH / 2, 30, PALETTE.text, 'center', 800);
     text('CRIMSON', x + panelW - 24, y + panelH / 2, 24, AWAY.color, 'right', 800);
-    text(clockLabel(clockText(state.clock)), cx, y + panelH + 20, 20, PALETTE.text, 'center', 700);
-    text('GOLDEN BOOT CUP · 2:00', cx, y + panelH + 44, 13, PALETTE.muted, 'center', 600);
+    text(clockLabel(clockText(state.clock)), cx, y + panelH + 18, 20, PALETTE.text, 'center', 700);
   }
 
   function drawStamina(player) {
