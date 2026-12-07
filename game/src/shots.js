@@ -64,6 +64,8 @@ export function stageShot(name, world) {
     if (world.state.phase !== 'goal') {
       return { screen: SCREEN_PLAY, best: world.state.score.home + world.state.score.away };
     }
+    // Let the confetti spread for half a second while the banner still holds.
+    for (let index = 0; index < 30; index += 1) world.step(STEP, autopilot(world.state));
     return { screen: SCREEN_PLAY, best: world.state.score.home + world.state.score.away };
   }
   for (let index = 0; index < END_LIMIT_SECONDS / STEP; index += 1) {

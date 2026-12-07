@@ -185,6 +185,10 @@ export function createRenderer(canvas) {
   }
 
   function drawPlayer(player, now) {
+    const speed = Math.hypot(player.vx, player.vy);
+    // A running player bobs; a standing one does not.
+    const bob = speed > 60 ? Math.abs(Math.sin(now / 110 + player.x * 0.05)) * 2.5 : 0;
+    const y = player.y - bob;
     const shadowY = player.y + 12;
     context.fillStyle = PALETTE.shadow;
     context.beginPath();
@@ -196,13 +200,13 @@ export function createRenderer(canvas) {
       context.strokeStyle = PALETTE.gold;
       context.lineWidth = 3;
       context.beginPath();
-      context.arc(player.x, player.y, 22 + pulse, 0, Math.PI * 2);
+      context.arc(player.x, y, 22 + pulse, 0, Math.PI * 2);
       context.stroke();
       context.fillStyle = PALETTE.gold;
       context.beginPath();
-      context.moveTo(player.x, player.y - 34);
-      context.lineTo(player.x - 7, player.y - 44);
-      context.lineTo(player.x + 7, player.y - 44);
+      context.moveTo(player.x, y - 34);
+      context.lineTo(player.x - 7, y - 44);
+      context.lineTo(player.x + 7, y - 44);
       context.closePath();
       context.fill();
     }
@@ -210,19 +214,19 @@ export function createRenderer(canvas) {
     context.strokeStyle = player.team.dark;
     context.lineWidth = 2;
     context.beginPath();
-    context.arc(player.x, player.y, 14, 0, Math.PI * 2);
+    context.arc(player.x, y, 14, 0, Math.PI * 2);
     context.fill();
     context.stroke();
     // Facing tick.
     context.strokeStyle = '#ffffffcc';
     context.lineWidth = 3;
     context.beginPath();
-    context.moveTo(player.x, player.y);
-    context.lineTo(player.x + player.face * 12, player.y);
+    context.moveTo(player.x, y);
+    context.lineTo(player.x + player.face * 12, y);
     context.stroke();
     // Shirt number.
     context.textBaseline = 'middle';
-    text(String(player.number), player.x, player.y + 1, 12, '#ffffff', 'center', 800);
+    text(String(player.number), player.x, y + 1, 12, '#ffffff', 'center', 800);
   }
 
   function drawBall(ball) {
@@ -353,6 +357,16 @@ export function createRenderer(canvas) {
     text(`${who} · ${state.score.home} — ${state.score.away}`, FIELD.width / 2, FIELD.height / 2 + 56, 26, PALETTE.text, 'center', 700);
   }
 
+  function drawParticles(state) {
+    for (const p of state.particles) {
+      if (!p.active) continue;
+      context.globalAlpha = Math.max(0, p.life / p.max);
+      context.fillStyle = p.color;
+      context.fillRect(p.x - p.size / 2, p.y - p.size / 2, p.size, p.size);
+    }
+    context.globalAlpha = 1;
+  }
+
   /** Paint one frame: the stadium, the pitch, the players, then the HUD or a panel. */
   function draw(state, screen, best, extras = {}) {
     const now = performance.now();
@@ -378,6 +392,7 @@ export function createRenderer(canvas) {
         best > 0 ? `Best result: ${best}` : 'First derby under the lights — make it count.',
       ];
       drawPanel('KICKOFF KINGS', lines, 'Press Space or click to kick off');
+      drawParticles(state);
       return;
     }
     drawScoreboard(state);
@@ -398,6 +413,8 @@ export function createRenderer(canvas) {
       ];
       drawPanel('FULL TIME', lines, 'Press Space or click for a rematch');
     }
+    // Particles ride on top of every panel: confetti falls over the GOAL banner, not under it.
+    drawParticles(state);
   }
 
   /** Convert client (CSS pixel) coordinates to field coordinates. */

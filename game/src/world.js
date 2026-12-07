@@ -76,9 +76,16 @@ export function createWorld(random, matchSeconds = MATCH_SECONDS) {
   }
   const user = players.find((p) => p.isUser);
   const ball = { x: 0, y: 0, vx: 0, vy: 0, owner: -1, lastTouch: -1, hot: 0 };
+  /** Juice, not rules: a fixed pool of particles (goal confetti, kick dust, tackle puffs,
+   * save sparks) that never allocates after boot. */
+  const particles = [];
+  for (let index = 0; index < 160; index += 1) {
+    particles.push({ active: false, x: 0, y: 0, vx: 0, vy: 0, life: 0, max: 1, size: 3, color: '#ffffff', gravity: 0 });
+  }
   const state = {
     players,
     ball,
+    particles,
     score: { home: 0, away: 0 },
     clock: 0,
     phase: PHASE_KICKOFF,
@@ -138,6 +145,41 @@ export function createWorld(random, matchSeconds = MATCH_SECONDS) {
     kickoff(HOME);
   }
 
+  function spawnBurst(x, y, count, colors, speed, life, gravity, size) {
+    let spawned = 0;
+    for (const p of particles) {
+      if (spawned >= count) break;
+      if (p.active) continue;
+      const angle = random() * Math.PI * 2;
+      const power = speed * (0.4 + random() * 0.6);
+      p.active = true;
+      p.x = x;
+      p.y = y;
+      p.vx = Math.cos(angle) * power;
+      p.vy = Math.sin(angle) * power - speed * 0.35;
+      p.max = life * (0.7 + random() * 0.6);
+      p.life = p.max;
+      p.size = size * (0.7 + random() * 0.6);
+      p.color = colors[Math.floor(random() * colors.length)];
+      p.gravity = gravity;
+      spawned += 1;
+    }
+  }
+
+  function updateParticles(dt) {
+    for (const p of particles) {
+      if (!p.active) continue;
+      p.life -= dt;
+      if (p.life <= 0) {
+        p.active = false;
+        continue;
+      }
+      p.vy += p.gravity * dt;
+      p.x += p.vx * dt;
+      p.y += p.vy * dt;
+    }
+  }
+
   /** A shot or pass: the ball leaves its owner with a velocity. A shot stays hot for a
    * moment — nobody traps a fresh shot, so a rebound is a real second chance, not a
    * shot-spam loop off the shooter's own foot. */
@@ -148,6 +190,7 @@ export function createWorld(random, matchSeconds = MATCH_SECONDS) {
     ball.lastTouch = players.indexOf(from);
     ball.hot = isShot ? 1.0 : 0;
     from.shootCd = isShot ? 0.9 : from.shootCd;
+    spawnBurst(ball.x, ball.y, isShot ? 7 : 4, ['#e2e8f0', '#94a3b8', '#ffffff'], isShot ? 130 : 70, 0.45, 60, 3);
     if (isShot) {
       if (from.team === HOME) state.stats.shotsHome += 1;
       else state.stats.shotsAway += 1;
@@ -387,6 +430,7 @@ export function createWorld(random, matchSeconds = MATCH_SECONDS) {
       const angle = Math.atan2(carrier.y - foe.y, carrier.x - foe.x) + (random() - 0.5) * 1.2;
       ball.vx = Math.cos(angle) * 190;
       ball.vy = Math.sin(angle) * 190;
+      spawnBurst(carrier.x, carrier.y, 8, ['#e2e8f0', '#94a3b8'], 120, 0.5, 80, 3);
       state.stats.steals += 1;
       return EVENT_STEAL;
     }
@@ -475,6 +519,7 @@ export function createWorld(random, matchSeconds = MATCH_SECONDS) {
         ball.x = player.x + out * (PLAYER.radius + BALL.radius + 3);
         ball.y = player.y + flank * (PLAYER.radius + BALL.radius + 3);
         ball.hot = 1.0;
+        spawnBurst(ball.x, ball.y, 10, ['#f5c518', '#ffffff', '#fde68a'], 200, 0.6, 200, 3);
         if (player.team === HOME) state.stats.savesHome += 1;
         else state.stats.savesAway += 1;
         events |= EVENT_SAVE;
@@ -499,6 +544,9 @@ export function createWorld(random, matchSeconds = MATCH_SECONDS) {
     state.phaseT = GOAL_HOLD;
     ball.vx *= 0.25;
     ball.vy *= 0.25;
+    // Confetti rains from the goal that was just scored in.
+    const gx = team === HOME ? PITCH.x + PITCH.width : PITCH.x;
+    spawnBurst(gx, PITCH.y + PITCH.height / 2, 60, ['#f5c518', team.color, '#ffffff', '#f8fafc'], 260, 1.6, 340, 4);
     return EVENT_GOAL;
   }
 
@@ -510,6 +558,8 @@ export function createWorld(random, matchSeconds = MATCH_SECONDS) {
    */
   function step(dt, control) {
     let events = 0;
+    // The confetti keeps falling whatever the phase: a goal celebration does not freeze.
+    updateParticles(dt);
     if (state.phase === PHASE_KICKOFF) {
       // Teams hold their shape; the whistle to start comes from the timer, not the players.
       state.phaseT -= dt;
